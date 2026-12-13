@@ -160,3 +160,55 @@ Terminal 2: nos conectamos con `nc 127.0.0.1 5000` y, cuando el servidor ha term
     ss -ltn | grep 5000
 
 No sale nada. Eso significa que el puerto 5000 ya **no está en LISTEN**: el servidor lo ha liberado correctamente.
+
+---
+
+## Fase 4. Puerto ocupado y SO_REUSEADDR
+
+### Qué hacemos
+
+Provocamos el error `Address already in use` ("la dirección ya está en uso"), vemos por qué pasa y lo arreglamos con `SO_REUSEADDR`.
+
+Línea que añadimos antes del `bind()`:
+
+    servidor.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+
+Significa: "déjame volver a usar este puerto aunque se acabe de cerrar".
+
+### Prueba 1: sin SO_REUSEADDR
+
+Arrancamos el servidor, conectamos con `nc` y el servidor se cierra. Si lo volvemos a lanzar **enseguida**, sale:
+
+    OSError: [Errno 98] Address already in use
+
+Miramos el puerto con `ss -tan | grep 5000`:
+
+    TIME-WAIT  0  0  127.0.0.1:5000  127.0.0.1:35114
+
+**Por qué pasa:** cuando se cierra una conexión TCP, el sistema operativo deja el puerto un rato (más o menos un minuto) en estado `TIME-WAIT`, por si llegan paquetes atrasados. Mientras está así, no nos deja volver a usar el puerto.
+
+### Prueba 2: con SO_REUSEADDR
+
+Añadimos la línea `setsockopt` y repetimos lo mismo. Ahora el servidor vuelve a arrancar enseguida sin error:
+
+    Servidor escuchando en 127.0.0.1:5000
+    Esperando a un cliente...
+
+### Prueba 3: dos servidores a la vez
+
+Con SO_REUSEADDR puesto, dejamos un servidor esperando en la terminal 1 y lanzamos otro en la terminal 2. El segundo **sigue dando error**:
+
+    OSError: [Errno 98] Address already in use
+
+Con `ss -ltnp | grep 5000` y `lsof -i :5000` vemos quién tiene el puerto:
+
+    LISTEN 0 128 127.0.0.1:5000 0.0.0.0:* users:(("python3",pid=1084,fd=3))
+    python3 1084 usuario 3u IPv4 ... TCP localhost:5000 (LISTEN)
+
+El puerto lo tiene el primer servidor (`python3` con PID 1084), que está escuchando.
+
+### Conclusión (fácil)
+
+- `SO_REUSEADDR` sirve para poder **reiniciar rápido** el servidor después de cerrarlo (puerto en `TIME-WAIT`).
+- `SO_REUSEADDR` **no** sirve para usar un puerto que otro servidor está usando ahora mismo. Dos programas no pueden escuchar en el mismo puerto a la vez.
+- Si sale `Address already in use`, con `ss -ltnp` o `lsof -i :5000` vemos qué programa (y qué PID) tiene el puerto ocupado.
