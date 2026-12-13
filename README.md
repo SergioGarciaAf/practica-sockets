@@ -332,3 +332,51 @@ Cliente:
     Respuesta del servidor: ECO: Hola servidor, soy Sergio García desde España
 
 El cliente recibe lo mismo que envió, con `ECO: ` delante. La comunicación funciona en los dos sentidos.
+
+---
+
+## Fase 8. Varios mensajes y cierre con SALIR
+
+### Qué hacemos
+
+Antes el cliente enviaba un solo mensaje y todo se cerraba. Ahora, con un bucle `while True`, el cliente puede enviar **muchos mensajes sin volver a conectarse**. La conversación termina cuando el cliente escribe `SALIR`.
+
+**Cliente:** pide un mensaje por teclado, lo envía, recibe el eco y lo muestra. Si el mensaje era `SALIR`, sale del bucle y se cierra.
+
+**Servidor:** recibe un mensaje, lo devuelve con `ECO: ` delante y vuelve a esperar. Se para en dos casos:
+- Si el mensaje es `SALIR`.
+- Si `recv()` devuelve `b""` (vacío).
+
+Si el usuario pulsa ENTER sin escribir nada, el cliente no envía nada y vuelve a pedir otro mensaje.
+
+### Prueba 1: varios mensajes y SALIR
+
+Cliente:
+
+    > Hola
+    ECO: Hola
+    > que tal
+    ECO: que tal
+    > SALIR
+    ECO: SALIR
+    Cliente cerrado
+
+Servidor:
+
+    Recibido: Hola
+    Recibido: que tal
+    Recibido: SALIR
+    El cliente ha pedido SALIR
+
+Se envían varios mensajes en la misma conexión y `SALIR` cierra los dos programas de forma controlada.
+
+### Prueba 2: cerrar el cliente de golpe
+
+Enviamos un mensaje y después cerramos el cliente con Ctrl+C (sale `KeyboardInterrupt`, es normal). En el servidor aparece:
+
+    Recibido: hola
+    Cliente desconectado
+
+### ¿Qué significa recv() == b""?
+
+Cuando el otro lado **cierra la conexión**, `recv()` deja de esperar y devuelve `b""` (bytes vacíos). Es la forma que tiene el servidor de saber que el cliente se ha ido. Por eso, si recibe `b""`, el servidor sale del bucle; si no lo comprobáramos, se quedaría en un bucle infinito recibiendo vacío.
