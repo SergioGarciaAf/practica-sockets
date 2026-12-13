@@ -258,3 +258,42 @@ El programa ya no se rompe: controla el error.
 ### ¿Qué significa ConnectionRefusedError?
 
 Significa "conexión rechazada". El cliente ha llegado a la máquina (`127.0.0.1`), pero en el puerto `5000` **no había nadie escuchando**, así que el sistema operativo rechaza la conexión. Es como llamar a un número que existe pero nadie lo coge porque no hay nadie en casa.
+
+---
+
+## Fase 6. Bytes, encode() y decode()
+
+### Qué hacemos
+
+Por primera vez el cliente **envía un mensaje** y el servidor lo **recibe**.
+
+Los sockets no envían texto, envían **bytes** (números). Por eso:
+
+| Función | Dónde | Qué hace (fácil) |
+|---|---|---|
+| `encode("utf-8")` | Cliente | Convierte el texto en bytes para poder enviarlo |
+| `sendall()` | Cliente | Envía todos los bytes al servidor |
+| `recv(1024)` | Servidor | Recibe bytes (hasta 1024 de golpe) |
+| `decode("utf-8")` | Servidor | Convierte los bytes otra vez en texto |
+
+UTF-8 es la "tabla" que dice qué bytes corresponden a cada letra. Los dos lados tienen que usar la misma.
+
+### Comprobación
+
+El cliente envía un texto con tildes y ñ:
+
+    Mensaje enviado: Hola servidor, soy Sergio García desde España
+
+El servidor recibe los bytes:
+
+    Bytes recibidos: b'Hola servidor, soy Sergio Garc\xc3\xada desde Espa\xc3\xb1a'
+
+Y después de decodificarlos:
+
+    Texto decodificado: Hola servidor, soy Sergio García desde España
+
+### Qué observamos
+
+- La `b'...'` del principio indica que son **bytes**, no texto.
+- Las letras normales se ven igual, pero la `í` sale como `\xc3\xad` y la `ñ` como `\xc3\xb1`. En UTF-8 estas letras especiales ocupan **2 bytes** cada una, y Python las muestra así porque no son letras básicas.
+- Al hacer `decode("utf-8")` vuelven a salir bien la `í` y la `ñ`.
