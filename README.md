@@ -465,3 +465,57 @@ Pero ahora el servidor corta el texto por cada `\n` (con `split("\n")`) y los se
 
 - TCP garantiza que los bytes llegan **todos y en orden**, pero **no** dice dónde acaba cada mensaje.
 - Por eso tenemos que poner nosotros una marca al final de cada mensaje. Aquí usamos `\n` (salto de línea) como **delimitador**: cada vez que el servidor ve un `\n`, sabe que ahí termina un mensaje.
+
+---
+
+## Fase 11. Diseñar un protocolo básico
+
+### Qué hacemos
+
+Inventamos nuestro propio **protocolo**: unas reglas que dicen qué mensajes puede enviar el cliente y qué responde el servidor. Es como acordar un idioma entre los dos.
+
+Reglas del protocolo:
+
+- Cada mensaje termina en `\n` (fase 10).
+- Las partes de un mensaje se separan con `|`.
+- La primera parte es el **comando**. Da igual si va en mayúsculas o minúsculas.
+- El servidor contesta con `OK|...` si todo va bien, o con `ERROR|...` si algo está mal.
+
+| Petición | Respuesta |
+|---|---|
+| `HOLA|nombre` | `OK|Hola nombre` |
+| `HOLA` (sin nombre) | `ERROR|Falta el nombre` |
+| `HORA` | `OK|` + la hora actual |
+| `SALIR` | `BYE` y se cierra la conexión |
+| Cualquier otra cosa | `ERROR|Comando desconocido` |
+
+### Cómo lo hace el servidor
+
+1. Recibe los bytes y los pasa a texto, quitando el `\n` con `.strip()`.
+2. Corta el mensaje por `|` con `split("|")`. Por ejemplo, `HOLA|Sergio` queda en `["HOLA", "Sergio"]`.
+3. Mira el comando (la primera parte) con `if / elif` y prepara la respuesta.
+4. Envía la respuesta con `\n` al final.
+
+El cliente se cierra cuando recibe `BYE`.
+
+### Comprobación
+
+Cliente:
+
+    > HOLA
+    ERROR|Falta el nombre
+    > HOLA|Sergio
+    OK|Hola Sergio
+    > HORA
+    OK|20:38:50
+    > PEPE
+    ERROR|Comando desconocido
+    > SALIR
+    BYE
+    Cliente cerrado
+
+En el servidor se ve cada `Petición` con su `Respuesta`, y al final `Servidor cerrado`.
+
+### Idea clave
+
+El socket solo transporta bytes: no sabe qué es un "HOLA" ni una "HORA". Es **nuestro protocolo** el que decide qué significa cada mensaje y qué hay que responder.
