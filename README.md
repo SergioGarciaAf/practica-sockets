@@ -563,3 +563,57 @@ Provocamos errores a propósito con el servidor y el cliente de la fase 11, para
 ### Error 3: el servidor se cierra de golpe
 
 **Cómo lo provocamos:** cliente y servidor
+
+---
+
+## Fase 13. Primera toma de contacto con UDP
+
+### Qué hacemos
+
+Hacemos un servidor y un cliente con **UDP** (`servidor_udp.py` y `cliente_udp.py`) en el puerto `5001`, para compararlos con TCP.
+
+En UDP **no hay conexión**. El cliente no "llama" al servidor: simplemente le manda un paquete suelto (un **datagrama**), como quien mete una carta en el buzón.
+
+- No hay `listen()`, `accept()` ni `connect()`.
+- El servidor solo hace `bind()` y espera datagramas con `recvfrom()`.
+- `recvfrom()` devuelve los datos **y la dirección de quién los envió**, para poder contestarle con `sendto()`.
+- El cliente envía con `sendto()` diciendo cada vez a qué IP y puerto va.
+
+En el cliente ponemos un timeout de 3 segundos para que no se quede esperando para siempre si no llega respuesta.
+
+### Prueba 1: cliente y servidor UDP
+
+Con el servidor encendido, `ss -lun | grep 5001` muestra:
+
+    UNCONN 0 0 127.0.0.1:5001 0.0.0.0:*
+
+Sale `UNCONN` ("sin conexión") en lugar de `LISTEN`, porque UDP no escucha conexiones, solo recibe datagramas.
+
+Servidor:
+
+    Recibido de ('127.0.0.1', 46661) : Hola UDP
+    Respuesta enviada
+
+Cliente:
+
+    Datagrama enviado
+    Respuesta de ('127.0.0.1', 5001) : OK UDP
+
+### Prueba 2: cliente UDP sin servidor
+
+    Datagrama enviado
+    No ha llegado respuesta en 3 segundos
+
+En TCP, sin servidor, salía `ConnectionRefusedError` al momento. En UDP **no sale ningún error**: el cliente envía el datagrama sin saber si alguien lo recibe, y solo se da cuenta porque no le llega respuesta.
+
+### Comparación TCP / UDP
+
+| TCP | UDP |
+|---|---|
+| `SOCK_STREAM` | `SOCK_DGRAM` |
+| Usa `connect()` / `accept()` | Usa `sendto()` / `recvfrom()` |
+| Hay conexión antes de hablar | No hay conexión |
+| Flujo continuo de bytes | Paquetes sueltos (datagramas) |
+| Fiable y ordenado | No garantiza que llegue ni el orden |
+| Sin servidor: `ConnectionRefusedError` | Sin servidor: no avisa, solo no hay respuesta |
+| En `ss` sale `LISTEN` | En `ss` sale `UNCONN` |
