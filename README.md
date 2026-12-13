@@ -297,3 +297,38 @@ Y después de decodificarlos:
 - La `b'...'` del principio indica que son **bytes**, no texto.
 - Las letras normales se ven igual, pero la `í` sale como `\xc3\xad` y la `ñ` como `\xc3\xb1`. En UTF-8 estas letras especiales ocupan **2 bytes** cada una, y Python las muestra así porque no son letras básicas.
 - Al hacer `decode("utf-8")` vuelven a salir bien la `í` y la `ñ`.
+
+---
+
+## Fase 7. Servidor ECO
+
+### Qué hacemos
+
+Ahora la comunicación va **en los dos sentidos**. El cliente envía un mensaje, el servidor lo recibe y se lo devuelve con `ECO: ` delante, como un eco.
+
+El recorrido del mensaje es:
+
+    Cliente sendall() → Servidor recv() → Servidor sendall() → Cliente recv()
+
+| Paso | Quién | Qué hace (fácil) |
+|---|---|---|
+| 1. `sendall()` | Cliente | Envía el mensaje |
+| 2. `recv()` | Servidor | Recibe el mensaje |
+| 3. `sendall()` | Servidor | Devuelve el mensaje con `ECO: ` delante |
+| 4. `recv()` | Cliente | Recibe la respuesta |
+
+`b"ECO: " + datos` junta dos trozos de bytes: el texto `ECO: ` (ya en bytes por la `b`) y los bytes que llegaron del cliente. No hace falta decodificar para devolverlo.
+
+### Comprobación
+
+Servidor:
+
+    Recibido: Hola servidor, soy Sergio García desde España
+    Respuesta enviada
+
+Cliente:
+
+    Mensaje enviado: Hola servidor, soy Sergio García desde España
+    Respuesta del servidor: ECO: Hola servidor, soy Sergio García desde España
+
+El cliente recibe lo mismo que envió, con `ECO: ` delante. La comunicación funciona en los dos sentidos.

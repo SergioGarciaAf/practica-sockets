@@ -12,6 +12,8 @@ try:
     print("Conectado")
     cliente.sendall(mensaje.encode("utf-8"))
     print("Mensaje enviado:", mensaje)
+    respuesta = cliente.recv(1024)
+    print("Respuesta del servidor:", respuesta.decode("utf-8"))
 except ConnectionRefusedError:
     print("No hay servidor escuchando")
 
