@@ -427,3 +427,41 @@ Hacemos lo mismo, pero con `settimeout(10)`. A los 10 segundos, sin hacer nada n
 | Quién decide cuándo acaba | El cliente | El servidor |
 
 Con el timeout, un cliente que no hace nada ya no puede dejar al servidor bloqueado.
+
+---
+
+## Fase 10. TCP es un flujo de bytes
+
+### Qué hacemos
+
+Comprobamos que en TCP **un `sendall()` no es igual a un `recv()`**.
+
+TCP no envía "mensajes sueltos": envía un **chorro continuo de bytes**, como el agua por una tubería. Si el cliente envía 3 mensajes seguidos, el servidor puede recibirlos todos juntos en un solo `recv()`. Además, `recv(1024)` no recibe "un mensaje": recibe **los bytes que haya disponibles, hasta 1024**.
+
+Para la prueba, el cliente envía 3 mensajes con 3 `sendall()` seguidos, y el servidor espera 2 segundos antes de hacer un único `recv()`.
+
+### Prueba 1: sin delimitador
+
+El cliente envía `HOLA|Sergio`, `MSG|Buenos días` y `SALIR`. El servidor recibe:
+
+    Recibido en un solo recv(): b'HOLA|SergioMSG|Buenos d\xc3\xadasSALIR'
+    Mensaje separado: HOLA|SergioMSG|Buenos díasSALIR
+
+Los 3 mensajes llegan **pegados**. El servidor no puede saber dónde termina uno y empieza el siguiente.
+
+### Prueba 2: con `\n` al final de cada mensaje
+
+Ahora el cliente envía `HOLA|Sergio\n`, `MSG|Buenos días\n` y `SALIR\n`. Siguen llegando juntos en un solo `recv()`:
+
+    Recibido en un solo recv(): b'HOLA|Sergio\nMSG|Buenos d\xc3\xadas\nSALIR\n'
+
+Pero ahora el servidor corta el texto por cada `\n` (con `split("\n")`) y los separa bien:
+
+    Mensaje separado: HOLA|Sergio
+    Mensaje separado: MSG|Buenos días
+    Mensaje separado: SALIR
+
+### Conclusión (fácil)
+
+- TCP garantiza que los bytes llegan **todos y en orden**, pero **no** dice dónde acaba cada mensaje.
+- Por eso tenemos que poner nosotros una marca al final de cada mensaje. Aquí usamos `\n` (salto de línea) como **delimitador**: cada vez que el servidor ve un `\n`, sabe que ahí termina un mensaje.
