@@ -617,3 +617,46 @@ En TCP, sin servidor, salía `ConnectionRefusedError` al momento. En UDP **no sa
 | Fiable y ordenado | No garantiza que llegue ni el orden |
 | Sin servidor: `ConnectionRefusedError` | Sin servidor: no avisa, solo no hay respuesta |
 | En `ss` sale `LISTEN` | En `ss` sale `UNCONN` |
+
+---
+
+## Fase 14. Batería de comprobaciones
+
+| Comprobación | Hecho | Dónde |
+|---|---|---|
+| El servidor aparece como LISTEN en `ss` antes de aceptar clientes | OK | Fase 1 |
+| Identificar el PID del servidor con `lsof -i :5000` | OK | Fase 1 (PID 838) |
+| `nc` conecta y `accept()` devuelve una dirección | OK | Fase 2 |
+| Explicar por qué `servidor` y `conexion` son sockets distintos | OK | Fase 2 (explicado abajo) |
+| Al cerrar el programa el puerto deja de aparecer en LISTEN | OK | Fase 3 |
+| Provocar y explicar `Address already in use` | OK | Fases 4 y 12 |
+| El cliente Python conecta cuando el servidor está activo | OK | Fase 5 |
+| El cliente controla `ConnectionRefusedError` sin servidor | OK | Fase 5 |
+| Cliente y servidor intercambian bytes y texto en UTF-8 | OK | Fase 6 |
+| El servidor ECO devuelve los mensajes | OK | Fase 7 |
+| Varios mensajes sin reconectar | OK | Fase 8 |
+| SALIR cierra la conversación de forma controlada | OK | Fases 8 y 11 |
+| Entender qué significa `recv() == b""` | OK | Fase 8 (explicado abajo) |
+| Probar un timeout | OK | Fase 9 |
+| Explicar por qué TCP necesita un protocolo de aplicación | OK | Fases 10 y 11 (explicado abajo) |
+| Ejecutar un ejemplo UDP y compararlo con TCP | OK | Fase 13 |
+
+### ¿Por qué `servidor` y `conexion` son sockets distintos?
+
+- `servidor` es como la **recepción** de un edificio: está siempre en la puerta esperando a que llegue gente nueva.
+- `conexion` es como una **sala privada** para hablar con un cliente concreto.
+
+Cuando `accept()` acepta a un cliente, crea un socket nuevo (`conexion`) solo para él. Así el socket `servidor` queda libre para seguir recibiendo a otros clientes. Cada cliente tiene su propia `conexion`.
+
+### ¿Qué significa `recv() == b""`?
+
+Que el otro lado **ha cerrado la conexión**. `recv()` deja de esperar y devuelve vacío. Es la señal para salir del bucle y cerrar nosotros también.
+
+### ¿Por qué TCP necesita un protocolo de aplicación?
+
+Porque TCP solo transporta un chorro de bytes: no sabe dónde acaba un mensaje (pueden llegar varios pegados, fase 10) ni qué significa cada uno. Por eso nosotros tenemos que poner unas reglas:
+
+- **Dónde acaba cada mensaje:** con `\n`.
+- **Qué significa cada mensaje:** comandos como `HOLA|nombre`, `HORA` o `SALIR`, y respuestas `OK|...`, `ERROR|...` o `BYE` (fase 11).
+
+Sin protocolo, cliente y servidor se envían bytes pero no se entienden.
