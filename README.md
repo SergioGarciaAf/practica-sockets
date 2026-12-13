@@ -212,3 +212,49 @@ El puerto lo tiene el primer servidor (`python3` con PID 1084), que está escuch
 - `SO_REUSEADDR` sirve para poder **reiniciar rápido** el servidor después de cerrarlo (puerto en `TIME-WAIT`).
 - `SO_REUSEADDR` **no** sirve para usar un puerto que otro servidor está usando ahora mismo. Dos programas no pueden escuchar en el mismo puerto a la vez.
 - Si sale `Address already in use`, con `ss -ltnp` o `lsof -i :5000` vemos qué programa (y qué PID) tiene el puerto ocupado.
+
+---
+
+## Fase 5. Crear nuestro cliente TCP
+
+### Qué hacemos
+
+Hasta ahora usábamos `nc` como cliente. Ahora hacemos nuestro propio cliente en Python (`cliente_tcp.py`), que se conecta al servidor con `connect()`.
+
+| Paso | Qué hace (fácil) |
+|---|---|
+| `socket()` | Crea el socket del cliente |
+| `connect((HOST, PUERTO))` | Llama al servidor que está en `127.0.0.1:5000` |
+| `close()` | Cierra el socket del cliente |
+
+El cliente **no** usa `bind()`, `listen()` ni `accept()`: eso es cosa del servidor. El cliente solo llama.
+
+### Prueba 1: servidor encendido
+
+Cliente:
+
+    Conectado
+
+Servidor:
+
+    Cliente conectado: ('127.0.0.1', 38074)
+
+El cliente ha llegado al servidor y el servidor lo ha aceptado.
+
+### Prueba 2: servidor apagado (sin control de errores)
+
+El programa se rompe y sale:
+
+    ConnectionRefusedError: [Errno 111] Connection refused
+
+### Prueba 3: servidor apagado (con try/except)
+
+Metemos el `connect()` dentro de un `try` y, si salta `ConnectionRefusedError`, mostramos un mensaje claro. Ahora sale:
+
+    No hay servidor escuchando
+
+El programa ya no se rompe: controla el error.
+
+### ¿Qué significa ConnectionRefusedError?
+
+Significa "conexión rechazada". El cliente ha llegado a la máquina (`127.0.0.1`), pero en el puerto `5000` **no había nadie escuchando**, así que el sistema operativo rechaza la conexión. Es como llamar a un número que existe pero nadie lo coge porque no hay nadie en casa.
