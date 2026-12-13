@@ -5,29 +5,23 @@ HOST = "127.0.0.1"
 PUERTO = 5000
 SEGUNDOS_ESPERA = 60
 
-with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as servidor:
-    servidor.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    servidor.bind((HOST, PUERTO))
-    servidor.listen()
-    print(f"Servidor escuchando en {HOST}:{PUERTO}")
-    print("Esperando a un cliente...")
 
-    conexion, direccion = servidor.accept()
-    print("Cliente conectado:", direccion)
+def atender_cliente(conexion, direccion):
+    print("Atendiendo a:", direccion)
     conexion.settimeout(SEGUNDOS_ESPERA)
 
     while True:
         try:
             datos = conexion.recv(1024)
         except socket.timeout:
-            print("Tiempo agotado")
+            print("Tiempo agotado con", direccion)
             break
         if datos == b"":
-            print("Cliente desconectado")
+            print("Cliente desconectado:", direccion)
             break
 
         mensaje = datos.decode("utf-8").strip()
-        print("Petición:", mensaje)
+        print("Petición de", direccion, ":", mensaje)
 
         partes = mensaje.split("|")
         comando = partes[0].upper()
@@ -44,13 +38,23 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as servidor:
         else:
             respuesta = "ERROR|Comando desconocido"
 
-        print("Respuesta:", respuesta)
         conexion.sendall((respuesta + "\n").encode("utf-8"))
 
         if comando == "SALIR":
             break
 
     conexion.close()
-    print("Conexión con el cliente cerrada")
+    print("Conexión cerrada con:", direccion)
 
-print("Servidor cerrado")
+
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as servidor:
+    servidor.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    servidor.bind((HOST, PUERTO))
+    servidor.listen()
+    print(f"Servidor escuchando en {HOST}:{PUERTO}")
+
+    while True:
+        print("Esperando a un cliente...")
+        conexion, direccion = servidor.accept()
+        print("Cliente conectado:", direccion)
+        atender_cliente(conexion, direccion)

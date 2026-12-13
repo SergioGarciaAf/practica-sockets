@@ -660,3 +660,54 @@ Porque TCP solo transporta un chorro de bytes: no sabe dónde acaba un mensaje (
 - **Qué significa cada mensaje:** comandos como `HOLA|nombre`, `HORA` o `SALIR`, y respuestas `OK|...`, `ERROR|...` o `BYE` (fase 11).
 
 Sin protocolo, cliente y servidor se envían bytes pero no se entienden.
+
+---
+
+## Fase 15. Mini-reto final: descubre la necesidad de concurrencia
+
+### Qué hacemos
+
+Cambiamos el servidor para que no se cierre después de un cliente: ahora tiene un bucle que vuelve a `accept()` para atender al siguiente. La conversación con cada cliente está en la función `atender_cliente()`.
+
+Después conectamos dos clientes a la vez (A y B) para ver qué pasa.
+
+### Qué ocurre
+
+1. El cliente A se conecta y envía `HOLA|A` → recibe `OK|Hola A` al momento.
+2. A se queda conectado sin hacer nada.
+3. El cliente B se conecta (pone `Conectado`) y envía `HOLA|B`... y **no recibe respuesta**. Se queda esperando.
+4. El servidor no muestra nada de B: sigue ocupado con A.
+5. Cuando a A se le acaba el tiempo (timeout de 60 segundos), el servidor lo echa, vuelve a `accept()` y **solo entonces** atiende a B, que recibe por fin `OK|Hola B`.
+
+Registro del servidor (se ve que uno va **detrás** del otro):
+
+    Cliente conectado: ('127.0.0.1', 51316)     ← A
+    Petición de ('127.0.0.1', 51316) : HOLA|A
+    Tiempo agotado con ('127.0.0.1', 51316)
+    Conexión cerrada con: ('127.0.0.1', 51316)
+    Esperando a un cliente...
+    Cliente conectado: ('127.0.0.1', 50252)     ← B (solo cuando A se ha ido)
+    Petición de ('127.0.0.1', 50252) : HOLA|B
+
+### ¿Por qué el servidor secuencial no atiende a los dos?
+
+Porque el servidor solo hace **una cosa a la vez**. Mientras está dentro de `atender_cliente()` con A, está atascado en el `recv()` de A esperando sus mensajes, y no vuelve a `accept()` hasta que A se va.
+
+¿Y por qué B pone `Conectado` si nadie lo ha atendido? Porque el sistema operativo deja a B **en la cola** de espera de `listen()`: la conexión TCP se hace, pero el programa todavía no ha hecho `accept()` para B. Su mensaje se queda guardado hasta que el servidor llega a él.
+
+Es como una tienda con un solo dependiente: si un cliente se queda hablando en el mostrador, los demás esperan en la cola aunque ya estén dentro de la tienda.
+
+### Propuesta de arquitectura (sin implementar)
+
+Separar el trabajo en dos:
+
+- **Hilo principal:** solo hace `accept()` en bucle. Cuando llega un cliente, no lo atiende él: se lo pasa a otro y vuelve **enseguida** a `accept()`.
+- **Un hilo por cliente:** cada cliente se atiende en su propio hilo (`threading.Thread`) que ejecuta `atender_cliente(conexion, direccion)`.
+
+Así, aunque A se quede parado, su hilo espera solo, y el hilo principal sigue libre para aceptar a B, C...
+
+    Hilo principal:  accept() → crear hilo para A → accept() → crear hilo para B → accept() ...
+    Hilo de A:       atender_cliente(A)
+    Hilo de B:       atender_cliente(B)
+
+Para no crear hilos sin límite si se conectan muchos clientes, se podría usar un **pool de hilos** (`ThreadPoolExecutor`) con un número máximo de trabajadores. Y si los hilos comparten algo (por ejemplo, un contador de clientes), habría que protegerlo con un `Lock`.
