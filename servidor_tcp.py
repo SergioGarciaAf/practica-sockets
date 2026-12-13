@@ -3,15 +3,16 @@ import socket
 HOST = "127.0.0.1"
 PUERTO = 5000
 
-servidor = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-servidor.bind((HOST, PUERTO))
-servidor.listen()
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as servidor:
+    servidor.bind((HOST, PUERTO))
+    servidor.listen()
+    print(f"Servidor escuchando en {HOST}:{PUERTO}")
+    print("Esperando a un cliente...")
 
-print(f"Servidor escuchando en {HOST}:{PUERTO}")
-print("Esperando a un cliente...")
+    conexion, direccion = servidor.accept()
+    print("Cliente conectado:", direccion)
 
-conexion, direccion = servidor.accept()
-print("Cliente conectado:", direccion)
+    conexion.close()
+    print("Conexión con el cliente cerrada")
 
-input("Pulsa ENTER para cerrar...")
-servidor.close()
+print("Servidor cerrado")

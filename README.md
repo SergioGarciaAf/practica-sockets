@@ -123,3 +123,40 @@ En la terminal 1 aparece:
 - `43530` es el **puerto efímero** del cliente: un puerto que el sistema le da al cliente de forma automática y temporal. Cada vez que conectemos saldrá uno distinto.
 
 Después pulsamos ENTER para cerrar el servidor y Ctrl+C para cerrar `nc`.
+
+---
+
+## Fase 3. Cerrar correctamente
+
+### Qué hacemos
+
+Hacemos que el servidor haga todo su recorrido completo y se cierre bien, sin tener que pulsar ENTER:
+
+    crear → escuchar → aceptar cliente → cerrar conexión → cerrar servidor
+
+Hay que cerrar **dos sockets**:
+
+| Socket | Cómo se cierra |
+|---|---|
+| `conexion` (el del cliente) | Con `conexion.close()` |
+| `servidor` (el que escucha) | Solo, al salir del bloque `with` |
+
+### ¿Por qué usar `with`?
+
+`with` cierra el socket automáticamente cuando termina el bloque, aunque haya un error por el camino. Así no se nos olvida cerrarlo y el puerto no se queda ocupado.
+
+### Comprobación
+
+Terminal 1: arrancamos el servidor. Al conectar el cliente sale:
+
+    Cliente conectado: ('127.0.0.1', 36502)
+    Conexión con el cliente cerrada
+    Servidor cerrado
+
+El programa termina solo.
+
+Terminal 2: nos conectamos con `nc 127.0.0.1 5000` y, cuando el servidor ha terminado, ejecutamos:
+
+    ss -ltn | grep 5000
+
+No sale nada. Eso significa que el puerto 5000 ya **no está en LISTEN**: el servidor lo ha liberado correctamente.
