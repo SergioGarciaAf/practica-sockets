@@ -711,3 +711,123 @@ Así, aunque A se quede parado, su hilo espera solo, y el hilo principal sigue l
     Hilo de B:       atender_cliente(B)
 
 Para no crear hilos sin límite si se conectan muchos clientes, se podría usar un **pool de hilos** (`ThreadPoolExecutor`) con un número máximo de trabajadores. Y si los hilos comparten algo (por ejemplo, un contador de clientes), habría que protegerlo con un `Lock`.
+
+---
+
+## Fase 16. Resumen final
+
+### Ciclo de vida del socket
+
+**Servidor TCP:**
+
+    socket() → bind() → listen() → accept() → recv()/sendall() → close()
+
+**Cliente TCP:**
+
+    socket() → connect() → sendall()/recv() → close()
+
+- `socket()` crea el socket.
+- `bind()` lo pone en una IP y un puerto (solo el servidor).
+- `listen()` lo pone a escuchar (solo el servidor).
+- `accept()` espera a un cliente y crea un socket para él (solo el servidor).
+- `connect()` llama al servidor (solo el cliente).
+- `sendall()` / `recv()` envían y reciben bytes.
+- `close()` cierra el socket y libera el puerto. Con `with` se cierra solo.
+
+### Socket servidor y socket de conexión
+
+- **`servidor`**: el que escucha. Solo sirve para recibir clientes nuevos. Es la "recepción".
+- **`conexion`**: el que crea `accept()` para hablar con un cliente concreto. Es la "sala privada".
+
+Cada cliente tiene su propia `conexion`, y `servidor` queda libre para aceptar a otros.
+
+### Comprobaciones con ss / lsof / nc
+
+| Herramienta | Para qué la usamos |
+|---|---|
+| `ss -ltn \| grep 5000` | Ver si el puerto 5000 está en `LISTEN` |
+| `ss -ltnp \| grep 5000` | Lo mismo y además qué programa (PID) lo usa |
+| `ss -tan \| grep 5000` | Ver conexiones en `TIME-WAIT` |
+| `ss -lun \| grep 5001` | Ver el puerto UDP (`UNCONN`) |
+| `lsof -i :5000` | Ver qué programa y PID tiene el puerto |
+| `nc 127.0.0.1 5000` | Conectarnos como cliente sin programar nada |
+
+Estas herramientas preguntan al sistema operativo, así que nos dicen lo que pasa **de verdad**, no lo que dice el `print` del programa.
+
+### Errores provocados y diagnóstico
+
+| Error | Causa | Cómo lo vemos | Solución |
+|---|---|---|---|
+| `ConnectionRefusedError` | No hay servidor en ese puerto | `ss` no muestra nada | Arrancar el servidor, revisar IP y puerto |
+| `Address already in use` | El puerto lo usa otro programa o está en `TIME-WAIT` | `ss -ltnp`, `lsof`, `ss -tan` | Cerrar el otro programa / `SO_REUSEADDR` |
+| `recv()` se queda esperando | El cliente no envía nada | El servidor no avanza | `settimeout()` |
+| `recv()` devuelve `b""` | El otro lado ha cerrado | Mensaje "Cliente desconectado" | Salir del bucle y cerrar |
+| Broken pipe / reset | Se escribe en una conexión cerrada | Error al enviar | Comprobar si la conexión sigue viva |
+
+### TCP como flujo de bytes
+
+TCP envía un chorro continuo de bytes, no mensajes sueltos. Varios `sendall()` pueden llegar juntos en un solo `recv()`. Por eso hay que marcar el final de cada mensaje: nosotros usamos `\n`.
+
+### Protocolo básico
+
+Nuestras reglas para que cliente y servidor se entiendan:
+
+| Petición | Respuesta |
+|---|---|
+| `HOLA|nombre` | `OK|Hola nombre` |
+| `HORA` | `OK|hh:mm:ss` |
+| `SALIR` | `BYE` |
+| Otra cosa | `ERROR|...` |
+
+Cada mensaje termina en `\n` y las partes se separan con `|`. El socket solo lleva bytes; el protocolo decide qué significan.
+
+### Comparación TCP / UDP
+
+| TCP | UDP |
+|---|---|
+| Con conexión (`connect()` / `accept()`) | Sin conexión (`sendto()` / `recvfrom()`) |
+| Flujo de bytes | Datagramas sueltos |
+| Fiable y ordenado | Puede perderse o desordenarse |
+| Sin servidor: `ConnectionRefusedError` | Sin servidor: no avisa, solo no hay respuesta |
+| `LISTEN` en `ss` | `UNCONN` en `ss` |
+
+### Conclusión del mini-reto
+
+Nuestro servidor es **secuencial**: atiende a un cliente detrás de otro. Si el cliente A se queda conectado sin hacer nada, el cliente B tiene que esperar a que A se vaya, aunque ya esté conectado en la cola.
+
+La solución es la **concurrencia**: que el hilo principal solo haga `accept()` y cada cliente se atienda en su propio hilo (o con un pool de hilos). Eso es lo que haremos en la siguiente práctica, el chat multiusuario.
+
+### Historial de Git
+
+Comando:
+
+    git log --oneline --graph --all
+
+Resultado:
+
+    * 1088c75 (HEAD -> main, origin/main, origin/fase-15, origin/HEAD, fase-15) fase-15
+    * dac27c8 (origin/fase-14, fase-14) fase-14
+    * 05e09ac (origin/fase-13, fase-13) fase-13
+    * 9b3f558 (origin/fase-12, fase-12) fase-12
+    * 0006afc (origin/fase-11, fase-11) fase-11
+    * b59532c (origin/fase-10, fase-10) fase-10
+    * dbbe9dc (origin/fase-9, fase-9) fase-9
+    * 8fdf14a (origin/fase-8, fase-8) fase-8
+    * 3182508 (origin/fase-7, fase-7) fase-7
+    * 14a6a3d (origin/fase-6, fase-6) fase-6
+    * 5351492 (origin/fase-5, fase-5) fase-5
+    * a0ca183 (origin/fase-4, fase-4) fase-4
+    * 8074cbf (origin/fase-3, fase-3) fase-3
+    * acdd3c3 (origin/fase-2, fase-2) fase-2
+    * 7ddc31c (origin/fase-1, fase-1) fase-1
+    * 2276623 fase 0 readme
+    * d4273ee fase 0
+    * 077e33d Initial commit
+
+Qué se ve (fácil):
+
+- Cada línea es un **commit**: una foto del proyecto guardada en ese momento. El código raro del principio (`1088c75`...) es su identificador.
+- Hay una **rama por fase** (`fase-1`, `fase-2`... `fase-15`), así se puede volver al código de cualquier fase.
+- `origin/...` significa que esa rama también está subida a GitHub.
+- `HEAD -> main` indica dónde estamos ahora: en la rama `main`, que tiene la última versión (fase 15).
+- El historial es una línea recta: cada fase se construye encima de la anterior.
