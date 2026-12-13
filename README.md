@@ -519,3 +519,47 @@ En el servidor se ve cada `Petición` con su `Respuesta`, y al final `Servidor c
 ### Idea clave
 
 El socket solo transporta bytes: no sabe qué es un "HOLA" ni una "HORA". Es **nuestro protocolo** el que decide qué significa cada mensaje y qué hay que responder.
+
+---
+
+## Fase 12. Provocar errores y diagnosticarlos
+
+### Qué hacemos
+
+Provocamos errores a propósito con el servidor y el cliente de la fase 11, para aprender a reconocerlos y saber cómo se arreglan. No cambiamos el código.
+
+### Error 1: cliente sin servidor
+
+**Cómo lo provocamos:** ejecutamos el cliente sin tener el servidor encendido.
+
+**Mensaje:**
+
+    No hay servidor escuchando
+
+(Es nuestro mensaje para `ConnectionRefusedError`, que capturamos en la fase 5.)
+
+**Diagnóstico:** `ss -ltn | grep 5000` no muestra nada, así que nadie está escuchando en el puerto 5000.
+
+**Causa:** el cliente llama a un puerto donde no hay ningún servidor.
+
+**Solución:** arrancar primero el servidor y comprobar que la IP y el puerto del cliente son los mismos que los del servidor.
+
+### Error 2: segundo servidor en el mismo puerto
+
+**Cómo lo provocamos:** con un servidor ya encendido, lanzamos otro en la otra terminal.
+
+**Mensaje:**
+
+    OSError: [Errno 98] Address already in use
+
+**Diagnóstico:** `ss -ltnp | grep 5000` muestra quién tiene el puerto:
+
+    LISTEN 0 128 127.0.0.1:5000 0.0.0.0:* users:(("python3",pid=1010,fd=3))
+
+**Causa:** el puerto 5000 ya lo está usando el primer servidor (PID 1010). Dos programas no pueden escuchar en el mismo puerto, ni siquiera con `SO_REUSEADDR`.
+
+**Solución:** cerrar el primer servidor (o usar otro puerto). Con el PID que nos da `ss` o `lsof` sabemos qué programa hay que cerrar.
+
+### Error 3: el servidor se cierra de golpe
+
+**Cómo lo provocamos:** cliente y servidor
