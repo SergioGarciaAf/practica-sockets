@@ -2,6 +2,7 @@ import socket
 
 HOST = "127.0.0.1"
 PUERTO = 5000
+SEGUNDOS_ESPERA = 10
 
 with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as servidor:
     servidor.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -12,9 +13,14 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as servidor:
 
     conexion, direccion = servidor.accept()
     print("Cliente conectado:", direccion)
+    conexion.settimeout(SEGUNDOS_ESPERA)
 
     while True:
-        datos = conexion.recv(1024)
+        try:
+            datos = conexion.recv(1024)
+        except socket.timeout:
+            print(f"Tiempo agotado: el cliente no ha enviado nada en {SEGUNDOS_ESPERA} segundos")
+            break
         if datos == b"":
             print("Cliente desconectado")
             break

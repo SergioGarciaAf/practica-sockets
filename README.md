@@ -380,3 +380,50 @@ Enviamos un mensaje y después cerramos el cliente con Ctrl+C (sale `KeyboardInt
 ### ¿Qué significa recv() == b""?
 
 Cuando el otro lado **cierra la conexión**, `recv()` deja de esperar y devuelve `b""` (bytes vacíos). Es la forma que tiene el servidor de saber que el cliente se ha ido. Por eso, si recibe `b""`, el servidor sale del bucle; si no lo comprobáramos, se quedaría en un bucle infinito recibiendo vacío.
+
+---
+
+## Fase 9. Operaciones bloqueantes y timeouts
+
+### Qué hacemos
+
+Algunas funciones de los sockets son **bloqueantes**: el programa se queda parado en esa línea hasta que pasa algo.
+
+| Operación | Qué espera |
+|---|---|
+| `accept()` | A que se conecte un cliente |
+| `recv()` | A que lleguen datos o a que el otro lado cierre |
+| `connect()` | A conectarse o a que salga un error |
+
+El problema es que, si un cliente se conecta y no envía nada, el servidor se queda esperando en `recv()` **para siempre**.
+
+Para arreglarlo ponemos un **timeout** (tiempo máximo de espera):
+
+    conexion.settimeout(10)
+
+Si en 10 segundos no llega nada, `recv()` deja de esperar y lanza el error `socket.timeout`. Lo capturamos con `try/except`, mostramos un mensaje y cerramos la conexión.
+
+### Prueba 1: antes del timeout
+
+Conectamos con `nc 127.0.0.1 5000` y no escribimos nada. El servidor se queda en `Cliente conectado` sin hacer nada, esperando sin límite. Solo termina cuando cerramos el `nc` con Ctrl+C:
+
+    Cliente conectado: ('127.0.0.1', 54942)
+    Cliente desconectado
+
+### Prueba 2: después del timeout
+
+Hacemos lo mismo, pero con `settimeout(10)`. A los 10 segundos, sin hacer nada nosotros, el servidor muestra:
+
+    Cliente conectado: ('127.0.0.1', 51808)
+    Tiempo agotado: el cliente no ha enviado nada en 10 segundos
+    Conexión con el cliente cerrada
+    Servidor cerrado
+
+### Comparación
+
+| | Sin timeout | Con timeout |
+|---|---|---|
+| Cliente que no envía nada | El servidor espera para siempre | El servidor espera 10 segundos y lo echa |
+| Quién decide cuándo acaba | El cliente | El servidor |
+
+Con el timeout, un cliente que no hace nada ya no puede dejar al servidor bloqueado.
