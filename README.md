@@ -78,3 +78,48 @@ Significa que el programa que usa el puerto 5000 es `python3`, con el número de
 
 El `print` solo es un texto que pone el programa: lo escribe aunque algo haya ido mal. `ss` le pregunta directamente al sistema operativo, así que comprobamos **de verdad** que el puerto 5000 está abierto y escuchando. Además nos dice el estado (`LISTEN`), la IP y el puerto reales, y con `lsof` vemos también qué programa y qué PID lo está usando.
 
+---
+
+## Fase 2. accept() y primera conexión
+
+### Qué hacemos
+
+Ahora el servidor no solo escucha: con `accept()` se queda esperando a que llegue un cliente. Cuando alguien se conecta, el servidor lo acepta y muestra desde dónde se ha conectado.
+
+El orden completo del servidor es:
+
+    socket() → bind() → listen() → accept()
+
+| Paso | Qué hace (fácil) |
+|---|---|
+| `socket()` | Crea el "enchufe" para comunicarse |
+| `bind()` | Lo pone en una IP y un puerto |
+| `listen()` | Se pone a escuchar |
+| `accept()` | Espera a un cliente y lo acepta |
+
+`accept()` es **bloqueante**: el programa se queda parado en esa línea hasta que llega un cliente. No está colgado, está esperando lo que le hemos pedido.
+
+### Los tres objetos
+
+| Objeto | Qué es (fácil) |
+|---|---|
+| `servidor` | El socket que escucha. Sirve para recibir clientes nuevos |
+| `conexion` | Un socket nuevo solo para hablar con el cliente que hemos aceptado |
+| `direccion` | La IP y el puerto del cliente |
+
+### Comprobación
+
+Terminal 1: arrancamos el servidor y se queda en `Esperando a un cliente...`.
+
+Terminal 2: nos conectamos como cliente con:
+
+    nc 127.0.0.1 5000
+
+En la terminal 1 aparece:
+
+    Cliente conectado: ('127.0.0.1', 43530)
+
+- `127.0.0.1` es la IP del cliente (nuestro propio ordenador).
+- `43530` es el **puerto efímero** del cliente: un puerto que el sistema le da al cliente de forma automática y temporal. Cada vez que conectemos saldrá uno distinto.
+
+Después pulsamos ENTER para cerrar el servidor y Ctrl+C para cerrar `nc`.
